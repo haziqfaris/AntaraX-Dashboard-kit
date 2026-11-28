@@ -1,4 +1,4 @@
-// The chat app (Dashboard kit astryx/templates/ChatApp.tsx, 1.23.0): a full-page AI chat in the AntaraX look, built on
+// The chat app (Dashboard kit astryx/templates/ChatApp.tsx, 1.25.0): a full-page AI chat in the AntaraX look, built on
 // Astryx's own chat parts. First built for AwanGan's Assist at /try (its decision 0068). The product brings the state,
 // the network and the bar (app/reference's AppBar); these are the parts every AntaraX chat shares:
 //   ChatApp           the page: the conversation list on the left, folding away into a drawer below 768px, the chat
@@ -26,6 +26,9 @@
 //   CompareAnswers      the answers side by side, each with its own receipt; tabs below 768px; one kept as the reply
 //   AnswerFeedback      Helpful and Not helpful on every answer (app/SPEC.md §9), with an optional reason from a list
 //   PrintSheet, PrintMessage  a conversation laid out for the browser's print to PDF, receipts included
+// 1.25.0, what a tool read from a picture (AwanGan's Assist, its decision 0076):
+//   ChatTables          tables a tool read from a page, as tables: text cells only, each table named, a wide one scrolling
+//   ChatBoxes           labelled boxes over the picture the person sent, drawn in CSS from numbers, and the same as a list
 // Layout and motion: kit-patterns.css (.chatapp, .chat-*). Motion is CSS only, from the theme's durations, and none
 // under prefers-reduced-motion: the sparkle holds still.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -37,6 +40,7 @@ import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
 import { CheckboxList, CheckboxListItem } from '@astryxdesign/core/CheckboxList';
 import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList';
 import { Selector } from '@astryxdesign/core/Selector';
+import { Table } from '@astryxdesign/core/Table';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton';
 import { Text } from '@astryxdesign/core/Text';
@@ -501,6 +505,91 @@ export function ToolOffer(p: { text: string; actionLabel: string; onUse: () => v
         <Button label="Not now" size="sm" variant="ghost" onClick={p.onDismiss} />
       </span>
     </div>
+  );
+}
+
+/** A table a tool read from a page: its title, how many of its first rows are its headings, and its rows of cells. */
+export interface ChatTableView {
+  title: string | null;
+  headerRows: number;
+  rows: string[][];
+}
+
+/**
+ * Tables a tool read from a page, as tables (Astryx's Table), never as Markdown or HTML: each cell is text. A table's
+ * heading rows become its column headings (two heading rows read "Q1 · Sales"); one with none is headed Column 1, 2, 3.
+ * Each table is named by its title, or by its place; a wide one scrolls sideways in its own area.
+ */
+export function ChatTables({ tables, label = 'The tables read from the page' }: { tables: ChatTableView[]; label?: string }) {
+  return (
+    <div className="chat-tables" role="group" aria-label={label}>
+      {tables.map((t, n) => {
+        const cols = Math.max(1, ...t.rows.map((r) => r.length));
+        const head = t.rows.slice(0, Math.max(0, Math.min(t.headerRows, t.rows.length)));
+        const columns = Array.from({ length: cols }, (_, i) => ({ key: `c${i}`, header: [...new Set(head.map((r) => String(r[i] ?? '').trim()).filter(Boolean))].join(' · ') || `Column ${i + 1}` }));
+        const data = t.rows.slice(head.length).map((r, j) => ({ row: j, ...Object.fromEntries(columns.map((c, i) => [c.key, String(r[i] ?? '')])) }));
+        const name = t.title?.trim() || `Table ${n + 1}`;
+        return (
+          <figure key={n} className="chat-table">
+            <figcaption className="chat-table-head">
+              <Text weight="semibold">{name}</Text>
+              <Text type="supporting">{`${data.length} ${data.length === 1 ? 'row' : 'rows'}, ${cols} ${cols === 1 ? 'column' : 'columns'}`}</Text>
+            </figcaption>
+            <Table data={data} columns={columns} idKey="row" density="compact" dividers="grid" aria-label={name} />
+          </figure>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A box a tool found in a picture: its label, where it is (fractions of the picture from its top left), and a note. */
+export interface ChatBoxView {
+  label: string;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** "92% sure", or what the block says. */
+  note?: string | null;
+}
+
+const fraction = (v: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
+
+/**
+ * Labelled boxes over the picture the person sent: each box drawn in CSS from its numbers (never markup from a model),
+ * numbered on the picture and labelled, and the same boxes as a numbered list under it, which is what a screen reader
+ * reads. The picture keeps its own text alternative; the product serves it only to the person whose conversation it is.
+ */
+export function ChatBoxes(p: { src: string; alt: string; width?: number | null; height?: number | null; boxes: ChatBoxView[]; label?: string }) {
+  const boxes = p.boxes.map((b) => ({ ...b, x0: fraction(Math.min(b.x0, b.x1)), x1: fraction(Math.max(b.x0, b.x1)), y0: fraction(Math.min(b.y0, b.y1)), y1: fraction(Math.max(b.y0, b.y1)) }));
+  return (
+    <figure className="chat-boxes">
+      <div className="chat-boxes-frame">
+        <img src={p.src} alt={p.alt} width={p.width ?? undefined} height={p.height ?? undefined} loading="lazy" decoding="async" />
+        <div className="chat-boxes-marks" aria-hidden="true">
+          {boxes.map((b, i) => (
+            <span key={i} className={`chat-box${b.y0 < 0.06 ? ' is-top' : ''}`} style={{ left: `${b.x0 * 100}%`, top: `${b.y0 * 100}%`, width: `${Math.max(b.x1 - b.x0, 0.004) * 100}%`, height: `${Math.max(b.y1 - b.y0, 0.004) * 100}%` }}>
+              <span className="chat-box-tag">{`${i + 1} ${b.label}`}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+      <figcaption className="chat-boxes-foot">
+        <Text type="supporting">{p.label ?? `${boxes.length} ${boxes.length === 1 ? 'box' : 'boxes'} on the picture`}</Text>
+        <ol className="chat-boxes-list">
+          {boxes.map((b, i) => (
+            <li key={i}>
+              <span className="chat-box-num" aria-hidden="true">{i + 1}</span>
+              <span className="chat-boxes-item">
+                <Text>{b.label}</Text>
+                {b.note ? <Text type="supporting">{b.note}</Text> : null}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </figcaption>
+    </figure>
   );
 }
 
