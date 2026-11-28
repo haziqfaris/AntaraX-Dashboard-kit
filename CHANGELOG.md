@@ -8,6 +8,13 @@ The Dashboard kit has one version for all its standards (owner, 16 Oct 2026). Pr
 
 Every change needs an owner decision, recorded in the brand kit's `guide/10-decisions-log.md`.
 
+## 1.25.0 · 28 Nov 2026
+
+Minor: something new to adopt where a product needs it (owner, haziqfaris, 28 Nov 2026, for AwanGan's Assist: "read a page's layout, extract tables, read handwriting, find objects in an image", "tables render as real tables", "objects render as labelled boxes over the image, drawn safely: SVG or CSS, never raw HTML from a model"; AwanGan decision 0076).
+
+- **The chat app shows what a tool read from a picture** (`astryx/templates/ChatApp.tsx`, `README.md`, `kit-patterns.css`): `ChatTables` (a page's tables as tables, on Astryx's `Table`: each cell text only, never Markdown or HTML, the heading rows as the column headings, each table named, a wide one scrolling sideways) and `ChatBoxes` (labelled boxes over the picture the person sent, each drawn in CSS from its numbers and numbered on the picture, with the same boxes as a numbered list under it for a screen reader). Both print. First built in AwanGan's Assist at `/try`, where it passes `tools/check-product.mjs` at 1280 and 390px.
+- **Adopt (a chat whose tools read tables or find things in a picture):** build them from these parts, never from a model's markup, list a page that shows them in `kit-pages.json`, and pin the lock to 1.25.0.
+
 ## 1.24.1 · 28 Nov 2026
 
 Patch: a tool only (owner, haziqfaris, 28 Nov 2026, the same decision as 1.24.0).
